@@ -1,0 +1,195 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.dreadchroma.dreadnought",
+  "Name": "Dreadnought",
+  "Version": "1.0.0.0",
+  "Author": "DreadChroma",
+  "Description": "Live ability cooldowns, energy and score from Dreadnought.",
+  "Category": "Dreadnought",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "CodePath": "dreaddeck.exe",
+  "CodePathWin": "dreaddeck.exe",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.dreadchroma.dreadnought.ability1",
+      "Name": "Ability 1",
+      "Tooltip": "Status and cooldown of ability 1. Press to use it.",
+      "Icon": "imgs/ability1",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.ability2",
+      "Name": "Ability 2",
+      "Tooltip": "Status and cooldown of ability 2. Press to use it.",
+      "Icon": "imgs/ability2",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.ability3",
+      "Name": "Ability 3",
+      "Tooltip": "Status and cooldown of ability 3. Press to use it.",
+      "Icon": "imgs/ability3",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.ability4",
+      "Name": "Ability 4",
+      "Tooltip": "Status and cooldown of ability 4. Press to use it.",
+      "Icon": "imgs/ability4",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.energy",
+      "Name": "Energy level",
+      "Tooltip": "Energy left, in five steps, and where it goes.",
+      "Icon": "imgs/energy",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.speed",
+      "Name": "Energy to speed",
+      "Tooltip": "Shows if active. Press to switch.",
+      "Icon": "imgs/speed",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.shields",
+      "Name": "Energy to shields",
+      "Tooltip": "Shows if active. Press to switch.",
+      "Icon": "imgs/shields",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.weapons",
+      "Name": "Energy to weapons",
+      "Tooltip": "Shows if active. Press to switch.",
+      "Icon": "imgs/weapons",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.energyoff",
+      "Name": "Energy off",
+      "Tooltip": "Shows if energy is off. Press to switch.",
+      "Icon": "imgs/energyoff",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "UUID": "com.dreadchroma.dreadnought.stats",
+      "Name": "Kills / deaths",
+      "Tooltip": "Score of this match, plus a low hull warning.",
+      "Icon": "imgs/stats",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+LIBRARY RzChromaSDK64.dll
+EXPORTS
+    Init
+    UnInit
+    QueryDevice
+    CreateEffect
+    CreateKeyboardEffect
+    CreateMouseEffect
+    CreateHeadsetEffect
+    CreateMousepadEffect
+    CreateKeypadEffect
+    CreateChromaLinkEffect
+    SetEffect
+    DeleteEffect

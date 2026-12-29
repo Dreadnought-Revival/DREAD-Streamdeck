@@ -1,0 +1,79 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dll:
+    name: RzChromaSDK64.dll
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+      - name: Build
+        run: ./chroma-logger/build.sh
+      - name: Check that every SDK function is exported
+        working-directory: chroma-logger
+        run: |
+          x86_64-w64-mingw32-objdump -f RzChromaSDK64.dll | grep pei-x86-64
+          sed '1,/^EXPORTS/d' RzChromaSDK64.def | tr -d ' \r' | sort > want.txt
+          x86_64-w64-mingw32-objdump -p RzChromaSDK64.dll \
+            | sed -n '/Ordinal\/Name Pointer/,/^$/p' | awk '/^[ \t]*\[ *[0-9]+\]/ {print $NF}' | sort > got.txt
+          test -s want.txt
+          diff want.txt got.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RzChromaSDK64
+          path: chroma-logger/RzChromaSDK64.dll
+          if-no-files-found: error
+
+  plugin:
+    name: Stream Deck plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: streamdeck-plugin/go.mod
+          cache-dependency-path: streamdeck-plugin/go.sum
+      - name: Test
+        working-directory: streamdeck-plugin
+        run: go test ./...
+      - name: Build
+        run: ./streamdeck-plugin/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: streamDeckPlugin
+          path: streamdeck-plugin/dist/*.streamDeckPlugin
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [dll, plugin]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

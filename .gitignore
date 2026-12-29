@@ -1,0 +1,10 @@
+# Build output
+*.dll
+*.exe
+*.streamDeckPlugin
+/streamdeck-plugin/dist/
+/streamdeck-plugin/sheet.png
+
+# Recorded matches and personal key bindings
+*.jsonl
+Input.ini
