@@ -23,7 +23,8 @@ Do not use it together with Razer Synapse / Chroma.
 
 ## Releasing
 
-Every push builds and checks both files. Pushing a tag such as `v0.1.0` also publishes them as a release.
+Every push builds and checks both files. Pushing a tag such as `v0.1.0` also publishes them as a release,
+and gives the plugin that version number.
 
 ## License
 

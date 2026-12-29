@@ -50,7 +50,10 @@ jobs:
         working-directory: streamdeck-plugin
         run: go test ./...
       - name: Build
-        run: ./streamdeck-plugin/build.sh
+        run: |
+          version=
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          ./streamdeck-plugin/build.sh "$version"
       - uses: actions/upload-artifact@v7
         with:
           name: streamDeckPlugin
