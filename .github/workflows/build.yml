@@ -20,6 +20,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+      - name: Test
+        run: ./chroma-logger/test/run.sh
       - name: Build
         run: ./chroma-logger/build.sh
       - name: Check that every SDK function is exported

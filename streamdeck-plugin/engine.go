@@ -51,20 +51,13 @@ const (
 	fireTol = 0.15                   // seconds; firing times within this are the same ability
 )
 
-// learned is one ability as recognised by how long it fires.
-type learned struct {
-	fire  float64
-	cools []float64 // last two clean cooldowns
-	used  time.Time
+// sample is one completed cooldown. How long an ability fires identifies it.
+type sample struct {
+	fire, cool float64
+	life       int
 }
 
-func (l *learned) predict() float64 { // the longer of the last two: ignores one-off early resets
-	m := 0.0
-	for _, c := range l.cools {
-		m = math.Max(m, c)
-	}
-	return m
-}
+const keepSamples = 60 // per ability slot
 
 type Ability struct {
 	State     AState
@@ -75,7 +68,7 @@ type Ability struct {
 	fireClean bool
 	fire      float64 // 0 = unknown
 	coolClean bool
-	memory    []*learned
+	memory    []sample // oldest first
 }
 
 // Remaining returns the estimated seconds left; ok is false when unknown.
@@ -86,12 +79,36 @@ func (a *Ability) Remaining(now time.Time) (float64, bool) {
 	return math.Max(0, a.Predicted-now.Sub(a.Since).Seconds()), true
 }
 
-func (a *Ability) find(fire float64) *learned {
-	var best *learned
-	for _, l := range a.memory {
-		d := math.Abs(l.fire - fire)
-		if d <= fireTol && (best == nil || d < math.Abs(best.fire-fire)) {
-			best = l
+// predict estimates the cooldown that follows this firing time: the most common
+// of the last three in the current life, else of the last five overall.
+func (a *Ability) predict(fire float64, life int) float64 {
+	var here, all []float64 // newest first
+	for i := len(a.memory) - 1; i >= 0; i-- {
+		if m := a.memory[i]; math.Abs(m.fire-fire) <= fireTol {
+			all = append(all, m.cool)
+			if m.life == life {
+				here = append(here, m.cool)
+			}
+		}
+	}
+	if len(here) > 0 {
+		return common(here[:min(len(here), 3)])
+	}
+	return common(all[:min(len(all), 5)])
+}
+
+// common returns the most frequent value, the newest one on a tie, 0 if empty.
+func common(v []float64) float64 {
+	best, count := 0.0, 0
+	for _, x := range v {
+		n := 0
+		for _, y := range v {
+			if math.Abs(x-y) <= 0.25 {
+				n++
+			}
+		}
+		if n > count {
+			best, count = x, n
 		}
 	}
 	return best
@@ -113,6 +130,7 @@ type Engine struct {
 	overlay  time.Time // start of the animation currently hiding the keys
 	fresh    bool      // next HUD frame starts a new match
 
+	life      int  // counts deaths and matches, so cooldowns of one ship stay together
 	replaying bool // reading old logs, possibly made with other key bindings
 
 	onCooldownEnd func(slot int, predicted, actual float64, clean bool) // tests only
@@ -205,6 +223,7 @@ func (e *Engine) keyboard(t time.Time, hash, rgb string) {
 		e.Kills++
 	case hDeath:
 		e.Deaths++
+		e.life++
 		e.Phase = Dead
 		e.clearAbilities()
 	case hWin:
@@ -228,6 +247,7 @@ func (e *Engine) keyboard(t time.Time, hash, rgb string) {
 	}
 	if e.fresh {
 		e.fresh, e.Kills, e.Deaths, e.Won = false, 0, 0, false
+		e.life++
 	}
 	e.Phase = Alive
 	for i := range st {
@@ -259,23 +279,16 @@ func (e *Engine) ability(i int, s AState, t time.Time) {
 		}
 		if clean {
 			a.fire = t.Sub(a.fireStart).Seconds()
-			if l := a.find(a.fire); l != nil {
-				a.Predicted, l.used = l.predict(), t
-			}
+			a.Predicted = a.predict(a.fire, e.life)
 			return
 		}
-		// The end of firing was hidden: pick the known ability that fits the gap.
-		var best *learned
-		for _, l := range a.memory {
-			end := a.fireStart.Add(time.Duration(l.fire * float64(time.Second)))
-			if !e.overlay.IsZero() && end.After(e.overlay.Add(-redraw)) && end.Before(t.Add(redraw)) &&
-				(best == nil || l.used.After(best.used)) {
-				best = l
+		// The end of firing was hidden: use the latest known ability that fits the gap.
+		for i := len(a.memory) - 1; i >= 0 && !e.overlay.IsZero(); i-- {
+			end := a.fireStart.Add(time.Duration(a.memory[i].fire * float64(time.Second)))
+			if end.After(e.overlay.Add(-redraw)) && end.Before(t.Add(redraw)) {
+				a.Since, a.Predicted = end, a.predict(a.memory[i].fire, e.life)
+				break
 			}
-		}
-		if best != nil {
-			a.Since = a.fireStart.Add(time.Duration(best.fire * float64(time.Second)))
-			a.Predicted, best.used = best.predict(), t
 		}
 	case Ready:
 		if prev != Cooling {
@@ -287,15 +300,9 @@ func (e *Engine) ability(i int, s AState, t time.Time) {
 		}
 		_, own := cells[e.binds.Ability[i]] // Escape may have been shared when an old log was made
 		if clean && a.coolClean && a.fire > 0 && cool >= 1 && (own || !e.replaying) {
-			l := a.find(a.fire)
-			if l == nil {
-				l = &learned{fire: a.fire}
-				a.memory = append(a.memory, l)
-			}
-			l.used = t
-			l.cools = append(l.cools, cool)
-			if len(l.cools) > 2 {
-				l.cools = l.cools[len(l.cools)-2:]
+			a.memory = append(a.memory, sample{a.fire, cool, e.life})
+			if len(a.memory) > keepSamples {
+				a.memory = a.memory[1:]
 			}
 		}
 	}

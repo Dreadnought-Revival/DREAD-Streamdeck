@@ -4,7 +4,7 @@ Live Dreadnought ship status (ability cooldowns, energy, kills/deaths) on an Elg
 
 | Folder | What it is |
 | --- | --- |
-| [`chroma-logger/`](chroma-logger/) | `RzChromaSDK64.dll`, a stand-in for Razer's lighting DLL. It writes the lighting data the game sends to a log file. |
+| [`chroma-logger/`](chroma-logger/) | `RzChromaSDK64.dll`, a stand-in for Razer's lighting DLL. It logs the lighting data the game sends, and writes match data to `live.json` and `matches.csv`. |
 | [`streamdeck-plugin/`](streamdeck-plugin/) | The Stream Deck plugin. It follows that log and draws the buttons. |
 
 You need both: the plugin has nothing to show without the DLL.
@@ -18,12 +18,14 @@ Download both files from the [latest release](https://github.com/Dreadnought-Rev
 2. Double-click `com.dreadchroma.dreadnought.streamDeckPlugin` (needs Stream Deck 6.4 or newer).
 3. Keep "Enable Razer Chroma" on in the game, and drag the "Dreadnought" buttons onto your deck.
 
-Only for the `-noeac` Revival setup. Ask the Revival admins if it is allowed.
+**The DLL reads your own HUD values from the game's memory (read only).** Ask the Revival admins if that
+is allowed before you use it, or [switch it off](chroma-logger/README.md#switch-the-memory-reading-off).
+Only for the `-noeac` Revival setup.
 Do not use it together with Razer Synapse / Chroma.
 
 ## Releasing
 
-Every push builds and checks both files. Pushing a tag such as `v0.1.0` also publishes them as a release,
+Every push builds and checks both files. Pushing a tag such as `v1.2.0` also publishes them as a release,
 and gives the plugin that version number.
 
 ## License

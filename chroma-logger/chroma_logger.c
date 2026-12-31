@@ -1,12 +1,13 @@
 /*
- * RzChromaSDK64.dll stand-in for Dreadnought: LOGGING ONLY.
+ * RzChromaSDK64.dll stand-in for Dreadnought: lighting log, match data, HUD values.
  *
  * Dreadnought loads "RzChromaSDK64.dll" and sends it keyboard/mouse lighting.
  * This DLL accepts those calls and writes them to
  *     %LOCALAPPDATA%\DreadChromaLogger\chroma-<date>-<time>-<pid>.jsonl
  *
- * It drives no hardware, opens no network connection, and does not read or
- * change any game memory beyond the lighting data the game passes in.
+ * It drives no hardware, opens no network connection and changes nothing in the
+ * game. match.c adds match data from the game's own log file (live.json,
+ * matches.csv); state.c reads your own HUD values from the game, read only.
  *
  * Log lines (one JSON object per line, t = milliseconds since the log opened):
  *   {"t":0,"ev":"start",...}
@@ -15,12 +16,14 @@
  *        a lighting frame seen for the first time (row by row, left to right)
  *   {"t":7,"ev":"show","dev":"keyboard","hash":".."}
  *        that frame is now displayed; only written when it changes
+ *   {"t":8,"ev":"match_start","id":"..",..}  /  {"t":9,"ev":"match_end",..}
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "match.h"
 
 typedef LONG RZRESULT;
 #define RZ_OK            0L
@@ -35,7 +38,7 @@ enum Dev { KEYBOARD, MOUSE, HEADSET, MOUSEPAD, KEYPAD, CHROMALINK, GENERIC, DEV_
 static const char *const kDev[DEV_COUNT] =
     { "keyboard", "mouse", "headset", "mousepad", "keypad", "chromalink", "generic" };
 
-typedef struct { uint64_t hash; uint32_t gen; uint8_t dev, used; } Slot;
+typedef struct { uint64_t hash; uint32_t gen; uint8_t dev, used; HudInfo hud; } Slot;
 
 static SRWLOCK   g_lock = SRWLOCK_INIT;
 static HANDLE    g_log = INVALID_HANDLE_VALUE;
@@ -87,7 +90,7 @@ static void log_open(void)
     g_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                         FILE_ATTRIBUTE_NORMAL, NULL);
     len = snprintf(g_line, sizeof g_line,
-        "{\"t\":0,\"ev\":\"start\",\"version\":1,"
+        "{\"t\":0,\"ev\":\"start\",\"version\":4,"
         "\"local_time\":\"%04u-%02u-%02uT%02u:%02u:%02u.%03u\"}\r\n",
         st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
     log_write(g_line, (size_t)len);
@@ -97,6 +100,19 @@ static void log_event(const char *ev)
 {
     int len = snprintf(g_line, sizeof g_line, "{\"t\":%llu,\"ev\":\"%s\"}\r\n", now_ms(), ev);
     log_write(g_line, (size_t)len);
+}
+
+/* Called by match.c. While the game closes, the lock may never come free. */
+void log_note(const char *body)
+{
+    int len, i;
+    for (i = 0; !TryAcquireSRWLockExclusive(&g_lock); i++) {
+        if (i == 200) return;
+        Sleep(1);
+    }
+    len = snprintf(g_line, sizeof g_line, "{\"t\":%llu,\"ev\":%s}\r\n", now_ms(), body);
+    log_write(g_line, (size_t)len);
+    ReleaseSRWLockExclusive(&g_lock);
 }
 
 /* ---- small helpers ----------------------------------------------------- */
@@ -147,7 +163,7 @@ static BOOL seen_add(uint64_t h)
 
 static const uint8_t kMagic[8] = { 'D','R','D','C','H','R','M','A' };
 
-static BOOL slot_new(int dev, uint64_t hash, GUID *id)
+static BOOL slot_new(int dev, uint64_t hash, HudInfo hud, GUID *id)
 {
     uint32_t i, k;
     for (k = 0; k < g_slotCap; k++) {
@@ -167,6 +183,7 @@ found:
     g_slots[i].used = 1;
     g_slots[i].dev = (uint8_t)dev;
     g_slots[i].hash = hash;
+    g_slots[i].hud = hud;
     g_slots[i].gen = ++g_genCounter;
     id->Data1 = i;
     id->Data2 = (WORD)g_slots[i].gen;
@@ -184,11 +201,12 @@ static Slot *slot_find(const GUID *id)
     return s;
 }
 
-static void show(int dev, uint64_t hash)
+static void show(int dev, uint64_t hash, HudInfo hud)
 {
     int len;
     if (g_shown[dev] == hash) return;
     g_shown[dev] = hash;
+    if (dev == KEYBOARD) match_show(hash, hud);
     len = snprintf(g_line, sizeof g_line,
         "{\"t\":%llu,\"ev\":\"show\",\"dev\":\"%s\",\"hash\":\"%016llx\"}\r\n",
         now_ms(), kDev[dev], (unsigned long long)hash);
@@ -236,6 +254,7 @@ static RZRESULT create(int dev, int type, const void *param, GUID *out)
     int skip, n = colour_count(dev, type, &skip), i, len;
     SIZE_T bytes = (SIZE_T)n * 4;
     GUID id;
+    HudInfo hud = { 0, -1, -1 };
 
     AcquireSRWLockExclusive(&g_lock);
     log_open();
@@ -249,6 +268,7 @@ static RZRESULT create(int dev, int type, const void *param, GUID *out)
     hash = fnv(hash, &type, sizeof type);
     hash = fnv(hash, g_param, bytes);
     if (!hash) hash = 1;
+    if (dev == KEYBOARD) hud = match_decode(g_param, n);
 
     if (seen_add(hash)) {
         len = snprintf(g_line, sizeof g_line,
@@ -267,8 +287,8 @@ static RZRESULT create(int dev, int type, const void *param, GUID *out)
     }
 
     if (!out) {                                 /* SDK: NULL id = show at once */
-        show(dev, hash);
-    } else if (!slot_new(dev, hash, &id)) {
+        show(dev, hash, hud);
+    } else if (!slot_new(dev, hash, hud, &id)) {
         rc = RZ_NO_MEMORY;
     } else if (!safe_write(out, &id, sizeof id)) {
         g_slots[id.Data1].used = 0;
@@ -298,7 +318,7 @@ RZRESULT SetEffect(GUID id)
     Slot *s;
     AcquireSRWLockExclusive(&g_lock);
     s = slot_find(&id);
-    if (s) { show(s->dev, s->hash); rc = RZ_OK; }
+    if (s) { show(s->dev, s->hash, s->hud); rc = RZ_OK; }
     ReleaseSRWLockExclusive(&g_lock);
     return rc;
 }
@@ -322,6 +342,7 @@ RZRESULT Init(void)
     log_open();
     log_event("init");
     ReleaseSRWLockExclusive(&g_lock);
+    match_begin();
     return RZ_OK;
 }
 
@@ -349,7 +370,7 @@ RZRESULT QueryDevice(GUID device, DeviceInfo *info)
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
-    (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) DisableThreadLibraryCalls(inst);
+    if (reason == DLL_PROCESS_DETACH && reserved) match_process_exit();   /* the game is closing */
     return TRUE;
 }
