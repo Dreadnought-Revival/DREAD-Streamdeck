@@ -160,6 +160,13 @@ func TestEndToEnd(t *testing.T) {
 	t.Logf("images sent %d", count)
 	mu.Unlock()
 
+	// The DLL reports a defeat: the K/D button shows it.
+	f.WriteString(`{"t":` + itoa(int(time.Since(t0).Milliseconds())) + `,"ev":"match_end","id":"x","result":"defeat","team":2}` + "\r\n")
+	time.Sleep(500 * time.Millisecond)
+	if !same("stats", view{top: "KILLS / DEATHS", big: "0 / 0", bottom: "DEFEAT", fg: rose, back: bg, ring: -1, bars: -1}) {
+		t.Error("the K/D button should show DEFEAT")
+	}
+
 	// Pressing a button while another window is active must not type anything.
 	if !gameFocused() {
 		c.WriteJSON(map[string]any{"event": "keyDown", "action": prefix + "ability1", "context": "ability1"})

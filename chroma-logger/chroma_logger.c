@@ -6,8 +6,8 @@
  *     %LOCALAPPDATA%\DreadChromaLogger\chroma-<date>-<time>-<pid>.jsonl
  *
  * It drives no hardware, opens no network connection and changes nothing in the
- * game. match.c adds match data from the game's own log file (live.json,
- * matches.csv); state.c reads your own HUD values from the game, read only.
+ * game. match.c adds match data (live.json, matches.csv); state.c reads what your
+ * own screen shows from the game, read only.
  *
  * Log lines (one JSON object per line, t = milliseconds since the log opened):
  *   {"t":0,"ev":"start",...}
@@ -16,7 +16,9 @@
  *        a lighting frame seen for the first time (row by row, left to right)
  *   {"t":7,"ev":"show","dev":"keyboard","hash":".."}
  *        that frame is now displayed; only written when it changes
- *   {"t":8,"ev":"match_start","id":"..",..}  /  {"t":9,"ev":"match_end",..}
+ *   {"t":8,"ev":"match_start","id":"..",..}
+ *   {"t":9,"ev":"match_end","result":"defeat",..}   the last one of a match counts
+ *   {"t":9,"ev":"game_state","phase":"match",..}    what state.c sees, when it changes
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -90,7 +92,7 @@ static void log_open(void)
     g_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                         FILE_ATTRIBUTE_NORMAL, NULL);
     len = snprintf(g_line, sizeof g_line,
-        "{\"t\":0,\"ev\":\"start\",\"version\":4,"
+        "{\"t\":0,\"ev\":\"start\",\"version\":5,"
         "\"local_time\":\"%04u-%02u-%02uT%02u:%02u:%02u.%03u\"}\r\n",
         st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
     log_write(g_line, (size_t)len);
@@ -122,12 +124,6 @@ static BOOL safe_read(const void *src, void *dst, SIZE_T n)
 {
     SIZE_T got = 0;
     return ReadProcessMemory(GetCurrentProcess(), src, dst, n, &got) && got == n;
-}
-
-static BOOL safe_write(void *dst, const void *src, SIZE_T n)
-{
-    SIZE_T put = 0;
-    return WriteProcessMemory(GetCurrentProcess(), dst, src, n, &put) && put == n;
 }
 
 static uint64_t fnv(uint64_t h, const void *p, size_t n)
@@ -290,9 +286,8 @@ static RZRESULT create(int dev, int type, const void *param, GUID *out)
         show(dev, hash, hud);
     } else if (!slot_new(dev, hash, hud, &id)) {
         rc = RZ_NO_MEMORY;
-    } else if (!safe_write(out, &id, sizeof id)) {
-        g_slots[id.Data1].used = 0;
-        rc = RZ_INVALID_PARAM;
+    } else {
+        *out = id;
     }
 done:
     ReleaseSRWLockExclusive(&g_lock);
@@ -365,7 +360,9 @@ RZRESULT QueryDevice(GUID device, DeviceInfo *info)
     log_open();
     log_event("query_device");
     ReleaseSRWLockExclusive(&g_lock);
-    return info && safe_write(info, &d, sizeof d) ? RZ_OK : RZ_INVALID_PARAM;
+    if (!info) return RZ_INVALID_PARAM;
+    *info = d;
+    return RZ_OK;
 }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)

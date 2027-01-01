@@ -30,6 +30,7 @@ var (
 	amber  = color.RGBA{255, 200, 0, 255}
 	orange = color.RGBA{255, 120, 40, 255}
 	red    = color.RGBA{200, 30, 30, 255}
+	rose   = color.RGBA{255, 80, 70, 255}
 	track  = color.RGBA{45, 50, 60, 255}
 )
 
@@ -59,12 +60,18 @@ func viewFor(e *Engine, action string, now time.Time) view {
 	if id == "stats" && e.Phase != Offline { // score stays visible after the match
 		v.fg, v.big = white, fmt.Sprintf("%d / %d", e.Kills, e.Deaths)
 		switch {
+		case e.Result == "victory" || e.Result == "" && e.Won:
+			v.fg, v.bottom = green, "VICTORY"
+		case e.Result == "defeat":
+			v.fg, v.bottom = rose, "DEFEAT"
+		case e.Result == "draw":
+			v.fg, v.bottom = amber, "DRAW"
+		case e.Result == "defeat_or_draw": // the lighting cannot tell which
+			v.fg, v.bottom = amber, "NOT WON"
 		case e.Phase == Alive && now.Sub(e.LowHull) < 3*time.Second:
 			v.back, v.bottom = red, "LOW HULL"
 		case e.Phase == Dead:
 			v.bottom = "DESTROYED"
-		case e.Won:
-			v.fg, v.bottom = green, "VICTORY"
 		}
 		return v
 	}

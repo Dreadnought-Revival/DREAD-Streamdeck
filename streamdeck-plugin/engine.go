@@ -121,6 +121,7 @@ type Engine struct {
 	Mode          int // 0 speed, 1 shields, 2 weapons, 3 off, -1 unknown
 	Kills, Deaths int
 	Won           bool
+	Result        string // from the DLL: victory, defeat, draw, defeat_or_draw, unknown, left_early
 	LowHull       time.Time
 
 	binds    Binds
@@ -157,12 +158,13 @@ func (e *Engine) SetBinds(b Binds) {
 }
 
 type line struct {
-	T     int64  `json:"t"`
-	Ev    string `json:"ev"`
-	Dev   string `json:"dev"`
-	Hash  string `json:"hash"`
-	RGB   string `json:"rgb"`
-	Local string `json:"local_time"`
+	T      int64  `json:"t"`
+	Ev     string `json:"ev"`
+	Dev    string `json:"dev"`
+	Hash   string `json:"hash"`
+	RGB    string `json:"rgb"`
+	Local  string `json:"local_time"`
+	Result string `json:"result"`
 }
 
 // NewSession is called before reading another log file.
@@ -193,6 +195,8 @@ func (e *Engine) Feed(raw []byte) {
 		}
 	case "init", "uninit":
 		e.lastInit = t
+	case "match_end": // may come twice; the last one counts
+		e.Result = l.Result
 	case "frame":
 		if l.Dev == "keyboard" {
 			e.frames[l.Hash] = l.RGB
@@ -246,7 +250,7 @@ func (e *Engine) keyboard(t time.Time, hash, rgb string) {
 		return
 	}
 	if e.fresh {
-		e.fresh, e.Kills, e.Deaths, e.Won = false, 0, 0, false
+		e.fresh, e.Kills, e.Deaths, e.Won, e.Result = false, 0, 0, false, ""
 		e.life++
 	}
 	e.Phase = Alive

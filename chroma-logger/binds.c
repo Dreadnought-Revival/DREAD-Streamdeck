@@ -1,6 +1,6 @@
 /*
  * Finds the lighting positions of the player's own key bindings.
- * Same rules as parseBinds and cell in streamdeck-plugin: keep them in step.
+ * Same rules and key table as in streamdeck-plugin/binds.go: keep them in step.
  */
 #include "binds.h"
 #include <string.h>
@@ -52,15 +52,11 @@ static int starts(const char *s, const char *prefix) { return !strncmp(s, prefix
 void binds_parse(const char *ini, Binds *out)
 {
     static const char kLine[] = "m_localInputKeyMappings=(ActionName=\"", kKey[] = "\",Key=";
-    /* other = where the light goes when the action has no keyboard key: abilities use Escape */
-    static const struct { const char *action, *key; int other; } kAct[4] = {
-        { "TriggerAbilityOne", "One", 1 }, { "TriggerAbilityTwo", "Two", 1 },
-        { "OnFeat4", "F4", 6 }, { "Open EnergyWheel", "E", 48 },
-    };
-    int cell[4], set[4] = { 0, 0, 0, 0 }, i;
+    static const struct { const char *action, *key; } kAct[2] = { { "OnFeat4", "F4" }, { "Open EnergyWheel", "E" } };
+    int cell[2], set[2] = { 0, 0 }, i;
     const char *s, *next;
 
-    for (i = 0; i < 4; i++) cell[i] = key_cell(kAct[i].key, (int)strlen(kAct[i].key));
+    for (i = 0; i < 2; i++) cell[i] = key_cell(kAct[i].key, (int)strlen(kAct[i].key));
     for (s = ini; s && *s; s = next) {
         const char *a, *k;
         int n = 0, at;
@@ -68,22 +64,20 @@ void binds_parse(const char *ini, Binds *out)
         if (next) next++;
         if (!starts(s, kLine)) continue;
         a = s + sizeof kLine - 1;
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 2; i++) {
             size_t len = strlen(kAct[i].action);
             if (!strncmp(a, kAct[i].action, len) && starts(a + len, kKey)) break;
         }
-        if (i == 4) continue;
+        if (i == 2) continue;
         k = a + strlen(kAct[i].action) + sizeof kKey - 1;
         while (is_word(k[n])) n++;
         if (!n || (n == 4 && starts(k, "None")) || starts(k, "Gamepad") || starts(k, "XboxType")) continue;
         at = key_cell(k, n);
         if (!set[i] || (at >= 0 && set[i] == 1)) {   /* first binding wins, keyboard beats mouse */
-            cell[i] = at >= 0 ? at : kAct[i].other;
+            cell[i] = at;
             set[i] = at >= 0 ? 2 : 1;
         }
     }
-    out->ability[0] = cell[0];
-    out->ability[1] = cell[1];
-    out->energy_off = cell[2];
-    out->wheel = cell[3];
+    out->energy_off = cell[0];
+    out->wheel = cell[1];
 }

@@ -37,6 +37,12 @@ func TestSheet(t *testing.T) {
 	put(14, viewFor(e, prefix+"energy", now))
 	e.Phase = Menu
 	put(15, viewFor(e, prefix+"ability1", now))
+	e.Result = "defeat"
+	put(17, viewFor(e, prefix+"stats", now))
+	e.Result = "draw"
+	put(18, viewFor(e, prefix+"stats", now))
+	e.Result = "victory"
+	put(19, viewFor(e, prefix+"stats", now))
 	e.Phase = Offline
 	put(16, viewFor(e, prefix+"stats", now))
 	f, err := os.Create("sheet.png")

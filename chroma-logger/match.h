@@ -11,7 +11,7 @@ typedef struct {
 
 HudInfo match_decode(const uint8_t *colorref, int count);
 void match_show(uint64_t hash, HudInfo info);   /* a new keyboard frame is displayed */
-void match_begin(void);                         /* start following the game's log    */
+void match_begin(void);                         /* start following the match         */
 void match_process_exit(void);                  /* the game is closing               */
 
 /* chroma_logger.c: writes {"t":..,"ev":<body>} to the lighting log. */

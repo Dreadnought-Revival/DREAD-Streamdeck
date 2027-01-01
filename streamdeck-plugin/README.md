@@ -19,7 +19,7 @@ To remove it, right-click the plugin in the Stream Deck software and uninstall i
 | Ability 1-4 | READY / AIM / ACTIVE / seconds left. Press to use the ability. |
 | Energy level | The game only gives steps: 50%+, 35%+, 20%+, 5%+, <5%, EMPTY. |
 | Speed / Shields / Weapons / Energy off | What is on. Press to switch. |
-| Kills / deaths | Counted per match, plus LOW HULL. |
+| Kills / deaths | Counted per match, plus LOW HULL. At the end VICTORY, DEFEAT or DRAW (needs the DLL from 1.3.0 or newer). NOT WON = defeat or draw, when only the lighting is known. |
 
 "LEARNING" with a rising number means this ability is seen for the first time. After one
 full cooldown it counts down. "..." means it should be ready any moment.
